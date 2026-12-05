@@ -25,7 +25,7 @@
 <div id="overlay">
   <h1 id="ttl">赤いボタンを探せ</h1>
   <div id="big" hidden></div>
-  <p id="txt">球をドラッグ、または WASD / 矢印キーで回転。<br>30秒の間に赤いボタンをできるだけ多く押そう。<br>正解で 1000点。<b>速く・ノーミス</b>ならさらに加算。ミスは −500点。<br>1万点ごとに <b>FEVER</b> 突入！6秒間 得点2倍・制限時間+3秒。<br>フィーバー中は<b>全ボタンが赤</b>！ どれを押しても正解！ 押すと爆発して新しい球。<br>フィーバー中にもう一度達成すると、時間延長・倍率アップ。ただし次の条件は厳しくなる。</p>
+  <p id="txt">球をドラッグ、または WASD / 矢印キーで回転。<br>30秒の間に赤いボタンをできるだけ多く押そう。<br>正解で 1000点。<b>速く・ノーミス</b>ならさらに加算。ミスは −500点。<br>2万点ごとに <b>FEVER</b> 突入！6秒間 得点2倍・制限時間+3秒。<br>フィーバー中は<b>全ボタンが赤</b>！ どれを押しても正解！ 押すと爆発して新しい球。<br>フィーバー中にもう一度達成すると、時間延長・倍率アップ（制限時間の加算は半分の1.5秒）。ただし次の条件は厳しくなる。</p>
   <button id="go">スタート</button>
 </div>
 <script>
@@ -33,8 +33,8 @@ const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const TIME = 30, N = 280;
 const EXPLODE_MS = 450, POPIN_MS = 450, FEVER_SPEED = 0.3;   // フィーバー中は生成の待ち時間を短縮
-const FEVER_STEP = 10000, FEVER_MS = 6000, FEVER_MULT = 2;   // 1万点ごとに6秒間フィーバー（得点2倍）
-const FEVER_TIME_BONUS = 3000, FEVER_STEP_UP = 2500;          // 突入で制限時間+3秒 / フィーバー中の再突入ごとに間隔+2500点
+const FEVER_STEP = 20000, FEVER_MS = 6000, FEVER_MULT = 2;   // 2万点ごとに6秒間フィーバー（得点2倍）
+const FEVER_TIME_BONUS = 3000, FEVER_STEP_UP = 5000;          // 突入で制限時間+3秒 / フィーバー中の再突入ごとに間隔+5000点
 const FEVER_EXT = 1500, FEVER_EXT_DECAY = 0.7, FEVER_EXT_MIN = 300, FEVER_MULT_UP = 1;   // フィーバー中の再突入: 時間延長(回ごとに減少)・倍率+1
 const FEVER_PRESS = 1000;                                     // フィーバー中は全ボタンが赤。1個押すごとの基本点
 let W, H, R, RS, cx, cy, dpr;
@@ -151,7 +151,9 @@ function clickAt(mx,my){
 function checkFever(){
   if(score < nextFever) return;
   const nowT = performance.now(), chain = nowT < feverUntil;
-  const sub = [`制限時間 +${FEVER_TIME_BONUS/1000}秒`];
+  // フィーバー中の再突入は制限時間の加算を半分にする
+  const timeBonus = chain ? FEVER_TIME_BONUS/2 : FEVER_TIME_BONUS;
+  const sub = [`制限時間 +${timeBonus/1000}秒`];
   if(chain){
     feverStep += FEVER_STEP_UP;              // 条件が厳しくなる
     feverMult += FEVER_MULT_UP;              // 倍率アップ
@@ -164,7 +166,7 @@ function checkFever(){
   }
   do { nextFever += feverStep; } while(nextFever <= score);
   sub.push(`次は ${nextFever.toLocaleString()}点`);
-  endAt += FEVER_TIME_BONUS;
+  endAt += timeBonus;
   popups.push({x:cx, y:cy-R*.9, t0:nowT+(chain ? 0 : 400), lines:[
     {t:(chain ? 'FEVER連続！ ' : 'FEVER突入！ ')+'得点×'+feverMult, c:'#ff7a1a', big:true},
     {t:sub.join('　'), c:'#ff7a1a'}]});
