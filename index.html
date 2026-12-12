@@ -38,35 +38,12 @@ const FEVER_TIME_BONUS = 3000, FEVER_STEP_UP = 5000;          // 突入で制限
 const FEVER_EXT = 1500, FEVER_EXT_DECAY = 0.7, FEVER_EXT_MIN = 300, FEVER_MULT_UP = 1;   // フィーバー中の再突入: 時間延長(回ごとに減少)・倍率+1
 const FEVER_PRESS = 1000;                                     // フィーバー中は全ボタンが赤。1個押すごとの基本点
 let W, H, R, RS, cx, cy, dpr;
-let shadowImg, feverBgImg;   // 重い描画は先に画像にしておいて、毎回は貼るだけにする
 function resize(){
   dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
   cv.width = W*dpr; cv.height = H*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   cx = W/2; cy = H/2; R = Math.min(W,H)*0.38; RS = R;
-  shadowImg = makeShadowImage();
-  feverBgImg = makeFeverBgImage();
-}
-// 球の影（ぼかしは重いので、画面サイズが変わったときだけ作る）
-function makeShadowImage(){
-  const img = document.createElement('canvas');
-  img.width = img.height = Math.ceil(R*2.04 + 100);
-  const g = img.getContext('2d'), c = img.width/2;
-  g.shadowColor = 'rgba(30,40,60,.22)'; g.shadowBlur = 36/dpr; g.shadowOffsetY = 14/dpr;
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(c,c,R*1.02,0,6.2832); g.fill();
-  return img;
-}
-// フィーバー中の橙色の背景（ぼんやりした色なので、1/4の小さい画像で十分）
-function makeFeverBgImage(){
-  const img = document.createElement('canvas');
-  img.width = Math.ceil(W/4); img.height = Math.ceil(H/4);
-  const g = img.getContext('2d');
-  const grad = g.createRadialGradient(cx/4,cy/4,R*.4/4,cx/4,cy/4,Math.hypot(W,H)*.6/4);
-  grad.addColorStop(0, 'rgba(255,115,40,0)');
-  grad.addColorStop(1, 'rgba(255,115,40,1)');
-  g.fillStyle = grad; g.fillRect(0,0,img.width,img.height);
-  return img;
 }
 addEventListener('resize', resize); resize();
 
@@ -324,9 +301,10 @@ function frame(){
   const fvFade = fv ? Math.min(1, (now-feverStart)/300, (feverUntil-now)/400) : 0;
   if(fv){
     const pulse = .5 + .5*Math.sin(now/90);
-    ctx.globalAlpha = (.28+.12*pulse)*fvFade;
-    ctx.drawImage(feverBgImg, 0, 0, W, H);
-    ctx.globalAlpha = 1;
+    const g = ctx.createRadialGradient(cx,cy,R*.4,cx,cy,Math.hypot(W,H)*.6);
+    g.addColorStop(0, 'rgba(255,200,120,0)');
+    g.addColorStop(1, `rgba(255,${90+pulse*50|0},40,${(.28+.12*pulse)*fvFade})`);
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
   }
   $('sc').style.color = fv ? '#ff7a1a' : '';
   ctx.save();
@@ -334,17 +312,16 @@ function frame(){
 
   if(sphereScale > 0.01){
     // 白い球（影と輪郭で浮かせる）
-    const shadowSize = shadowImg.width*sphereScale;
-    ctx.drawImage(shadowImg, cx-shadowSize/2, cy-shadowSize/2, shadowSize, shadowSize);
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,40,60,.22)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 14;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx,cy,RS*1.02,0,6.2832); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = '#d7dbe2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx,cy,RS*1.02,0,6.2832); ctx.stroke();
     if(fv){
-      // 光って見えるように、太くてうすい線の上に細くて濃い線を重ねる（ぼかしより軽い）
-      ctx.save();
-      ctx.strokeStyle = `hsl(${(now/4)%360},95%,55%)`;
-      ctx.beginPath(); ctx.arc(cx,cy,RS*1.05+4*Math.sin(now/70),0,6.2832);
-      ctx.globalAlpha = fvFade*.2; ctx.lineWidth = 28; ctx.stroke();
-      ctx.globalAlpha = fvFade*.3; ctx.lineWidth = 18; ctx.stroke();
-      ctx.globalAlpha = fvFade;    ctx.lineWidth = 8;  ctx.stroke();
+      ctx.save(); ctx.globalAlpha = fvFade;
+      ctx.strokeStyle = `hsl(${(now/4)%360},95%,55%)`; ctx.lineWidth = 8;
+      ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 30;
+      ctx.beginPath(); ctx.arc(cx,cy,RS*1.05+4*Math.sin(now/70),0,6.2832); ctx.stroke();
       ctx.restore();
     }
 
