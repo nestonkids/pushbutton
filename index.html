@@ -40,7 +40,7 @@ const FEVER_PRESS = 1000;                                     // フィーバー
 let W, H, R, RS, cx, cy, dpr;
 let shadowImg, feverBgImg;   // 重い描画は先に画像にしておいて、毎回は貼るだけにする
 function resize(){
-  dpr = Math.min(devicePixelRatio || 1, 1.5);   // タブレットで重くならないように解像度をおさえる
+  dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
   cv.width = W*dpr; cv.height = H*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -287,24 +287,13 @@ function drawPanel(i, red, alpha){
   ctx.restore();
 }
 // 飛び散る破片用（正面向きの六角形ピース）
-// 毎回図形を描くと重いので、赤と灰色の画像を最初に1枚ずつ作っておく
-const PIECE_R = 48, PIECE_SIZE = 112;   // 画像の中の六角形の半径 / 画像の大きさ
-function makePieceImage(red){
-  const img = document.createElement('canvas');
-  img.width = img.height = PIECE_SIZE;
-  const g = img.getContext('2d'), m = PIECE_SIZE/2;
-  const hex = oy => { g.beginPath(); HEX.forEach(([c,sn],k) => k ? g.lineTo(m+c*PIECE_R, m+oy+sn*PIECE_R) : g.moveTo(m+c*PIECE_R, m+oy+sn*PIECE_R)); g.closePath(); };
-  g.lineJoin = 'round'; g.lineWidth = 1.5; g.strokeStyle = 'rgba(30,35,45,.45)';
-  g.fillStyle = panelSide(red); hex(PIECE_R*.12); g.fill(); g.stroke();
-  g.fillStyle = panelCol(red, .8); hex(0); g.fill(); g.stroke();
-  return img;
-}
-const redPiece = makePieceImage(true), grayPiece = makePieceImage(false);
 function drawBuzzer(x, y, r, col, alpha){
-  const size = r*PANEL_R/btnR * PIECE_SIZE/PIECE_R;
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(col === 'red' ? redPiece : grayPiece, x-size/2, y-size/2, size, size);
-  ctx.globalAlpha = 1;
+  const red = col === 'red', R2 = r*PANEL_R/btnR;
+  const hex = (ox, oy, rr) => { ctx.beginPath(); HEX.forEach(([c,sn],k) => k ? ctx.lineTo(x+ox+c*rr, y+oy+sn*rr) : ctx.moveTo(x+ox+c*rr, y+oy+sn*rr)); ctx.closePath(); };
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineJoin = 'round'; ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(30,35,45,.45)';
+  ctx.fillStyle = panelSide(red); hex(0, R2*.12, R2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = panelCol(red, .8); hex(0, 0, R2); ctx.fill(); ctx.stroke();
+  ctx.restore();
 }
 
 function frame(){
@@ -378,8 +367,7 @@ function frame(){
     if(d.kind === 'btn') drawBuzzer(d.x, d.y, d.r, d.col, Math.min(1, d.a*1.4));
     else { ctx.globalAlpha = Math.min(1, d.a*1.5); ctx.fillStyle = d.ember ? '#ff9a3c' : '#dde1e8'; ctx.beginPath(); ctx.arc(d.x, d.y, d.r*d.a, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
   }
-  // 消えた破片と画面の下に落ちた破片を捨てる
-  debris = debris.filter(d => d.a > 0 && d.y < H+100);
+  debris = debris.filter(d => d.a > 0);
 
   // 結果フラッシュ
   if(flash > 0){
@@ -430,7 +418,7 @@ function frame(){
     ctx.fillStyle = '#ff7a1a'; ctx.fillRect(cx-bw/2, by+16, bw*fvLeft, 8);
     ctx.restore();
     // 火の粉
-    if(Math.random() < .4) debris.push({x:Math.random()*W, y:H+10, vx:(Math.random()-.5)*2, vy:-12-Math.random()*8, r:3+Math.random()*7, col:'shard', a:1, kind:'shard', ember:1});
+    if(Math.random() < .8) debris.push({x:Math.random()*W, y:H+10, vx:(Math.random()-.5)*2, vy:-12-Math.random()*8, r:3+Math.random()*7, col:'shard', a:1, kind:'shard', ember:1});
   }
 
   if(phase !== 'idle'){
